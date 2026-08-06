@@ -1,0 +1,65 @@
+===== JOBS =====
+NAME                             STATUS   COMPLETIONS   DURATION   AGE   CONTAINERS   IMAGES                   SELECTOR
+rel-phoenix-liveview-migrate-1   Failed   0/1           13m        13m   migrate      phoenix-liveview:0.1.0   batch.kubernetes.io/controller-uid=ce1be7d7-c92b-4dac-a090-74d5470f8dae
+
+===== PODS =====
+NAME                  READY   STATUS    RESTARTS      AGE    IP           NODE                 NOMINATED NODE   READINESS GATES
+pg-69558574d9-g4j9c   1/1     Running   2 (89m ago)   121m   10.244.0.5   demo-control-plane   <none>           <none>
+
+===== RECENT EVENTS (last 30) =====
+LAST SEEN   TYPE      REASON             OBJECT                               MESSAGE
+40m         Warning   FailedCreate       job/rel-phoenix-liveview-migrate-1   Error creating: pods "rel-phoenix-liveview-migrate-1-" is forbidden: error looking up service account default/rel-phoenix-liveview: serviceaccount "rel-phoenix-liveview" not found
+39m         Warning   DeadlineExceeded   job/rel-phoenix-liveview-migrate-1   Job was active longer than specified deadline
+25m         Normal    Scheduled          pod/migrate-test                     Successfully assigned default/migrate-test to demo-control-plane
+25m         Normal    Pulled             pod/migrate-test                     Container image "phoenix-liveview:0.1.0" already present on machine and can be accessed by the pod
+25m         Normal    Created            pod/migrate-test                     Container created
+25m         Normal    Started            pod/migrate-test                     Container started
+4m46s       Warning   FailedCreate       job/rel-phoenix-liveview-migrate-1   Error creating: pods "rel-phoenix-liveview-migrate-1-" is forbidden: error looking up service account default/rel-phoenix-liveview: serviceaccount "rel-phoenix-liveview" not found
+3m50s       Warning   DeadlineExceeded   job/rel-phoenix-liveview-migrate-1   Job was active longer than specified deadline
+
+===== POSTGRES SERVICE + ENDPOINTS =====
+NAME            TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE    SELECTOR
+pg-postgresql   ClusterIP   10.96.167.153   <none>        5432/TCP   121m   app=pg
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME            ENDPOINTS         AGE
+pg-postgresql   10.244.0.5:5432   121m
+
+===== MANUAL MIGRATION TEST (this captures the real error) =====
+pod/migrate-test created
+(waiting up to ~90s for it to finish...)
+
+===== migrate-test STATUS =====
+NAME           READY   STATUS      RESTARTS   AGE   IP           NODE                 NOMINATED NODE   READINESS GATES
+migrate-test   0/1     Completed   0          85s   10.244.0.7   demo-control-plane   <none>           <none>
+
+===== migrate-test LOGS  <<< THIS IS THE REAL ERROR >>> =====
+03:35:35.494 [info] Migrations already up
+
+===== migrate-test DESCRIBE (tail) =====
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   False 
+  Initialized                 True 
+  Ready                       False 
+  ContainersReady             False 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-b8wt6:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   BestEffort
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  86s   default-scheduler  Successfully assigned default/migrate-test to demo-control-plane
+  Normal  Pulled     84s   kubelet            spec.containers{migrate-test}: Container image "phoenix-liveview:0.1.0" already present on machine and can be accessed by the pod
+  Normal  Created    84s   kubelet            spec.containers{migrate-test}: Container created
+  Normal  Started    84s   kubelet            spec.containers{migrate-test}: Container started
+
+done.
