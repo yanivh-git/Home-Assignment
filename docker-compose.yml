@@ -1,0 +1,74 @@
+# =============================================================================
+# Single-node deployment of the Phoenix LiveView app — NO Kubernetes.
+# Runs the whole stack (app + PostgreSQL + one-off DB migration) on ONE machine
+# with a single command:  docker compose up --build
+#
+# This uses the exact same production container image the Dockerfile builds and
+# that Kubernetes would run — Docker Compose just orchestrates it on a single
+# host instead of a cluster. Good for a laptop, a single VM, or one server.
+#
+# Then open:  http://localhost:4000   (or http://<vm-ip>:4000 inside a VM)
+# Stop:       docker compose down          (add -v to also wipe the database)
+# =============================================================================
+
+services:
+  # --- PostgreSQL (the database; RDS's local stand-in) ----------------------
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: demo_prod
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:                      # app waits until the DB really accepts connections
+      test: ["CMD-SHELL", "pg_isready -U postgres -d demo_prod"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # --- One-off migration (runs bin/migrate once, then exits) ----------------
+  # Same script the Kubernetes migrate-Job runs. 'app' waits for this to finish.
+  migrate:
+    build:                            # same build context as 'app' — Docker builds the
+      context: .                      #   image once; this service is a full cache hit (instant)
+      args:
+        # The Dockerfile's default base-image datestamp (bullseye-20240513) was
+        # pruned from Docker Hub. This refreshes only the Debian datestamp; Elixir
+        # 1.14.5 / Erlang 25.3.2.5 stay exactly the same. (Overrides the ARG default;
+        # the Dockerfile itself is untouched.)
+        DEBIAN_VERSION: "bullseye-20260610-slim"
+    image: phoenix-liveview:0.1.0
+    pull_policy: never                # never try to pull from a registry; use the locally built image
+    entrypoint: ["/app/bin/migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "ecto://postgres:postgres@db:5432/demo_prod"
+      SECRET_KEY_BASE: "${SECRET_KEY_BASE:-zkCJeTuy87N7R62f3GqJgC2o7fm7y0P8uheOvwlhnFuX0t55PERghisFI+bNM57T}"
+    restart: "no"
+
+  # --- The Phoenix LiveView app --------------------------------------------
+  app:
+    build:                            # builds the production image from the repo's Dockerfile
+      context: .                      # ...and tags it so 'migrate' reuses it (no double build)
+      args:
+        DEBIAN_VERSION: "bullseye-20260610-slim"   # refresh pruned base-image datestamp (see 'migrate')
+    image: phoenix-liveview:0.1.0
+    pull_policy: never                # use the locally built image, never pull from a registry
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: "ecto://postgres:postgres@db:5432/demo_prod"
+      SECRET_KEY_BASE: "${SECRET_KEY_BASE:-zkCJeTuy87N7R62f3GqJgC2o7fm7y0P8uheOvwlhnFuX0t55PERghisFI+bNM57T}"
+      PHX_HOST: "localhost"           # set to your VM's IP if browsing from another machine
+      CHECK_ORIGIN: "false"           # relax WebSocket origin check for local/demo use
+      PORT: "4000"
+    ports:
+      - "4000:4000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
