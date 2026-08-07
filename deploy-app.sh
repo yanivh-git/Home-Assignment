@@ -101,7 +101,7 @@ echo
 echo "============================================================"
 echo "If the rel-phoenix-liveview-... pods show 1/1 Running, open the app:"
 echo
-echo "    kubectl port-forward --address 0.0.0.0 svc/rel-phoenix-liveview 8080:80"
+echo "    kubectl port-forward --address 0.0.0.0 svc/rel-phoenix-liveview 80:80"
 echo
 echo "then browse to  http://localhost:8080"
 echo "============================================================"
